@@ -1,0 +1,156 @@
+:root {
+  --bg-top: #04111f;
+  --bg-bottom: #0d2a45;
+  --panel: rgba(7, 20, 36, 0.78);
+  --line: rgba(149, 199, 255, 0.22);
+  --text: #eff7ff;
+  --accent: #6ee7ff;
+  --accent-2: #ffd166;
+  --danger: #ff6b6b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at top, rgba(110, 231, 255, 0.18), transparent 28%),
+    linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1px),
+    radial-gradient(circle at 70% 20%, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px),
+    radial-gradient(circle at 40% 70%, rgba(255, 255, 255, 0.3) 0 1px, transparent 1px),
+    radial-gradient(circle at 80% 60%, rgba(255, 255, 255, 0.45) 0 1px, transparent 1px);
+  background-size: 220px 220px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.game-shell {
+  width: min(92vw, 500px);
+}
+
+.hud {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.hud > div,
+.stage-wrap {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  backdrop-filter: blur(12px);
+  border-radius: 18px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.28);
+}
+
+.hud > div {
+  padding: 14px 16px;
+}
+
+.label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(239, 247, 255, 0.72);
+}
+
+.hud strong {
+  font-size: 28px;
+  color: var(--accent);
+}
+
+.stage-wrap {
+  position: relative;
+  padding: 14px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(18, 30, 51, 0.96), rgba(7, 12, 20, 0.94)),
+    #08101a;
+}
+
+.overlay {
+  position: absolute;
+  inset: 14px;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 24px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(6, 16, 29, 0.72), rgba(6, 16, 29, 0.9));
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay.level-up {
+  background: linear-gradient(180deg, rgba(8, 28, 42, 0.35), rgba(8, 28, 42, 0.46));
+  pointer-events: none;
+}
+
+.overlay h1 {
+  margin: 0;
+  font-size: 40px;
+  color: var(--accent-2);
+}
+
+.overlay p {
+  margin: 0;
+  line-height: 1.6;
+  color: rgba(239, 247, 255, 0.86);
+}
+
+button {
+  justify-self: center;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #072032;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  cursor: pointer;
+}
+
+button:hover {
+  transform: translateY(-1px);
+}
+
+@media (max-width: 520px) {
+  .hud {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .hud strong {
+    font-size: 22px;
+  }
+
+  .overlay h1 {
+    font-size: 32px;
+  }
+}

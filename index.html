@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星际躲避</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <section class="hud">
+      <div>
+        <p class="label">分数</p>
+        <strong id="score">0</strong>
+      </div>
+      <div>
+        <p class="label">最高分</p>
+        <strong id="best">0</strong>
+      </div>
+      <div>
+        <p class="label">生命</p>
+        <strong id="lives">3</strong>
+      </div>
+      <div>
+        <p class="label">关卡</p>
+        <strong id="level">1</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game" width="420" height="640" aria-label="星际躲避游戏画布"></canvas>
+      <div class="overlay" id="overlay">
+        <h1>星际躲避</h1>
+        <p>左右移动飞船，躲开陨石，冲过不断加速的关卡。</p>
+        <p>操作：A / D 或 ← / →，空格开始或重新开始。首次操作后会启用音效。</p>
+        <button id="startBtn" type="button">开始游戏</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
