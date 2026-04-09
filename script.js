@@ -3,10 +3,21 @@ const ctx = canvas.getContext("2d");
 
 const scoreEl = document.getElementById("score");
 const bestEl = document.getElementById("best");
-const livesEl = document.getElementById("lives");
+const hpValueEl = document.getElementById("hpValue");
+const hpFillEl = document.getElementById("hpFill");
 const levelEl = document.getElementById("level");
 const overlay = document.getElementById("overlay");
+const stageWrap = document.getElementById("stageWrap");
+const dangerVignette = document.getElementById("dangerVignette");
 const startBtn = document.getElementById("startBtn");
+const hpPanel = hpFillEl.closest(".hp-panel");
+
+const MAX_HP = 100;
+const HIT_DAMAGE = 25;
+const REGEN_DELAY_FRAMES = 180;
+const REGEN_AMOUNT_PER_SECOND = 5;
+const LOW_HP_THRESHOLD = 30;
+const ASTEROID_SPEED_SCALE = 0.76;
 
 let audioContext;
 
@@ -14,12 +25,15 @@ const state = {
   running: false,
   score: 0,
   best: Number(localStorage.getItem("space-dodge-best") || 0),
-  lives: 3,
+  hp: MAX_HP,
   level: 1,
   tick: 0,
   spawnTimer: 0,
   flashTimer: 0,
   levelBannerTimer: 0,
+  dangerPulseTimer: 0,
+  framesSinceDamage: 0,
+  regenAccumulator: 0,
   stars: [],
   asteroids: [],
   keys: { left: false, right: false },
@@ -97,29 +111,40 @@ for (let i = 0; i < 70; i += 1) {
   });
 }
 
+function updateHud() {
+  scoreEl.textContent = state.score;
+  bestEl.textContent = state.best;
+  levelEl.textContent = state.level;
+  hpValueEl.textContent = `${Math.round(state.hp)} / ${MAX_HP}`;
+
+  const hpPercent = Math.max(0, Math.min(100, (state.hp / MAX_HP) * 100));
+  hpFillEl.style.width = `${hpPercent}%`;
+
+  const danger = state.hp < LOW_HP_THRESHOLD;
+  hpPanel.classList.toggle("danger", danger);
+  stageWrap.classList.toggle("danger", danger);
+  dangerVignette.classList.toggle("active", danger);
+}
+
 function resetGame() {
   ensureAudio();
   state.running = true;
   state.score = 0;
-  state.lives = 3;
+  state.hp = MAX_HP;
   state.level = 1;
   state.tick = 0;
   state.spawnTimer = 0;
   state.flashTimer = 0;
   state.levelBannerTimer = 90;
+  state.dangerPulseTimer = 0;
+  state.framesSinceDamage = REGEN_DELAY_FRAMES;
+  state.regenAccumulator = 0;
   state.asteroids = [];
   state.player.x = canvas.width / 2;
   updateHud();
   overlay.classList.add("hidden");
   overlay.classList.remove("level-up");
   playStartSound();
-}
-
-function updateHud() {
-  scoreEl.textContent = state.score;
-  livesEl.textContent = state.lives;
-  bestEl.textContent = state.best;
-  levelEl.textContent = state.level;
 }
 
 function updateLevel() {
@@ -132,6 +157,13 @@ function updateLevel() {
   }
 }
 
+function getSpawnInterval() {
+  const earlyEase = Math.max(0, 12 - state.level) * 2;
+  const scoreRamp = Math.floor(state.score / 14);
+  const base = 52 - (state.level - 1) * 2 - scoreRamp + earlyEase;
+  return Math.max(16, base);
+}
+
 function spawnAsteroid() {
   const radius = Math.random() * 18 + 16;
   const speedBoost = (state.level - 1) * 0.55;
@@ -139,7 +171,7 @@ function spawnAsteroid() {
     x: Math.random() * (canvas.width - radius * 2) + radius,
     y: -radius,
     radius,
-    speed: Math.random() * 2.5 + 2.6 + speedBoost,
+    speed: (Math.random() * 2.5 + 2.6 + speedBoost) * ASTEROID_SPEED_SCALE,
     drift: (Math.random() - 0.5) * (1.5 + state.level * 0.08),
     spin: Math.random() * Math.PI * 2
   });
@@ -153,19 +185,37 @@ function endGame() {
     <h1>游戏结束</h1>
     <p>本次得分：${state.score}</p>
     <p>到达关卡：${state.level}</p>
-    <p>按空格或点击按钮重新开始</p>
+    <p>按空格或点击按钮重新开始。</p>
     <button id="startBtn" type="button">再来一局</button>
   `;
   document.getElementById("startBtn").addEventListener("click", resetGame);
 }
 
-function loseLife() {
-  state.lives -= 1;
+function applyDamage(amount) {
+  state.hp = Math.max(0, state.hp - amount);
   state.flashTimer = 18;
+  state.framesSinceDamage = 0;
+  state.regenAccumulator = 0;
   playHitSound();
   updateHud();
-  if (state.lives <= 0) {
+
+  if (state.hp <= 0) {
     endGame();
+  }
+}
+
+function updateRegen() {
+  state.framesSinceDamage += 1;
+  if (state.framesSinceDamage < REGEN_DELAY_FRAMES || state.hp >= MAX_HP) {
+    return;
+  }
+
+  state.regenAccumulator += REGEN_AMOUNT_PER_SECOND / 60;
+  if (state.regenAccumulator >= 1) {
+    const healAmount = Math.floor(state.regenAccumulator);
+    state.hp = Math.min(MAX_HP, state.hp + healAmount);
+    state.regenAccumulator -= healAmount;
+    updateHud();
   }
 }
 
@@ -179,9 +229,10 @@ function update() {
   if (state.levelBannerTimer > 0) {
     state.levelBannerTimer -= 1;
   }
+
   if (state.spawnTimer <= 0) {
     spawnAsteroid();
-    state.spawnTimer = Math.max(10, 42 - (state.level - 1) * 4 - Math.floor(state.score / 10));
+    state.spawnTimer = getSpawnInterval();
   }
 
   if (state.keys.left) {
@@ -215,7 +266,7 @@ function update() {
     const hitY = dy < asteroid.radius + state.player.height * 0.45;
 
     if (hitX && hitY) {
-      loseLife();
+      applyDamage(HIT_DAMAGE);
       return false;
     }
 
@@ -233,6 +284,8 @@ function update() {
 
     return true;
   });
+
+  updateRegen();
 
   if (state.flashTimer > 0) {
     state.flashTimer -= 1;
@@ -289,6 +342,26 @@ function drawAsteroid(asteroid) {
   ctx.restore();
 }
 
+function drawDangerOverlay() {
+  if (state.hp >= LOW_HP_THRESHOLD || !state.running) {
+    return;
+  }
+
+  const pulse = 0.12 + ((Math.sin(state.tick * 0.18) + 1) / 2) * 0.12;
+  const edgeGradient = ctx.createRadialGradient(
+    canvas.width / 2,
+    canvas.height / 2,
+    canvas.width * 0.35,
+    canvas.width / 2,
+    canvas.height / 2,
+    canvas.width * 0.85
+  );
+  edgeGradient.addColorStop(0, "rgba(255, 107, 107, 0)");
+  edgeGradient.addColorStop(1, `rgba(255, 107, 107, ${pulse})`);
+  ctx.fillStyle = edgeGradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -301,6 +374,7 @@ function draw() {
   drawStars();
   state.asteroids.forEach(drawAsteroid);
   drawPlayer();
+  drawDangerOverlay();
 
   if (state.levelBannerTimer > 0 && state.running) {
     ctx.fillStyle = "rgba(110, 231, 255, 0.14)";
@@ -314,7 +388,7 @@ function draw() {
     ctx.fillText(`LEVEL ${state.level}`, canvas.width / 2, 254);
     ctx.fillStyle = "#eff7ff";
     ctx.font = "15px Segoe UI";
-    ctx.fillText("陨石更快，刷新更密", canvas.width / 2, 282);
+    ctx.fillText("陨石会逐步变快，生成也会更密。", canvas.width / 2, 282);
   }
 
   if (!state.running) {
